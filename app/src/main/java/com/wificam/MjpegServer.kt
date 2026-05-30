@@ -22,7 +22,7 @@ class MjpegServer(port: Int, private val frameBuffer: FrameBuffer) : NanoHTTPD(p
 }
 
 class MjpegStream(private val frameBuffer: FrameBuffer) : InputStream() {
-    private val pipe = PipedInputStream(65536)
+    private val pipe = PipedInputStream(262144)
     private val out = PipedOutputStream(pipe)
 
     private val thread = Thread {
@@ -46,6 +46,7 @@ class MjpegStream(private val frameBuffer: FrameBuffer) : InputStream() {
     override fun close() {
         thread.interrupt()
         try { out.close() } catch (e: IOException) {}
+        try { pipe.close() } catch (e: IOException) {}
         super.close()
     }
 }

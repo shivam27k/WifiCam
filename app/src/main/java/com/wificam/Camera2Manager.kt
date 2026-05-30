@@ -36,16 +36,20 @@ class Camera2Manager(
     fun stop() {
         val latch = java.util.concurrent.CountDownLatch(1)
         cameraHandler.post {
-            captureSession?.close()
-            captureSession = null
-            cameraDevice?.close()
-            cameraDevice = null
-            imageReader?.close()
-            imageReader = null
-            frameBuffer.clear()
+            stopOnCameraThread()
             latch.countDown()
         }
         latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    private fun stopOnCameraThread() {
+        captureSession?.close()
+        captureSession = null
+        cameraDevice?.close()
+        cameraDevice = null
+        imageReader?.close()
+        imageReader = null
+        frameBuffer.clear()
     }
 
     fun release() {
@@ -54,15 +58,19 @@ class Camera2Manager(
     }
 
     fun flipCamera() {
-        facing = if (facing == Facing.BACK) Facing.FRONT else Facing.BACK
-        stop()
-        previewSurface?.let { openCamera() }
+        cameraHandler.post {
+            facing = if (facing == Facing.BACK) Facing.FRONT else Facing.BACK
+            stopOnCameraThread()
+            if (previewSurface != null) openCamera()
+        }
     }
 
     fun setResolution(size: Size) {
-        resolution = size
-        stop()
-        previewSurface?.let { openCamera() }
+        cameraHandler.post {
+            resolution = size
+            stopOnCameraThread()
+            if (previewSurface != null) openCamera()
+        }
     }
 
     private fun getCameraId(): String? {

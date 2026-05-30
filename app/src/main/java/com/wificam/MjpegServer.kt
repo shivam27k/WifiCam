@@ -27,8 +27,11 @@ class MjpegStream(private val frameBuffer: FrameBuffer) : InputStream() {
 
     private val thread = Thread {
         try {
+            var lastFrame: ByteArray? = null
             while (!Thread.currentThread().isInterrupted) {
                 val frame = frameBuffer.waitForFrame(500) ?: continue
+                if (frame === lastFrame) continue  // reference equality — skip if no new frame
+                lastFrame = frame
                 val header = "--boundary\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.size}\r\n\r\n"
                 out.write(header.toByteArray(Charsets.US_ASCII))
                 out.write(frame)

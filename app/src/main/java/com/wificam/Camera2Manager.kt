@@ -80,9 +80,10 @@ class Camera2Manager(
 
     @SuppressLint("MissingPermission")
     private fun openCamera() {
-        imageReader = ImageReader.newInstance(resolution.width, resolution.height, ImageFormat.JPEG, 2)
-        imageReader!!.setOnImageAvailableListener({ reader ->
-            val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+        val reader = ImageReader.newInstance(resolution.width, resolution.height, ImageFormat.JPEG, 2)
+        imageReader = reader
+        reader.setOnImageAvailableListener({ imgReader ->
+            val image = imgReader.acquireLatestImage() ?: return@setOnImageAvailableListener
             val buffer = image.planes[0].buffer
             val bytes = ByteArray(buffer.remaining())
             buffer.get(bytes)

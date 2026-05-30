@@ -34,13 +34,23 @@ class Camera2Manager(
     }
 
     fun stop() {
-        captureSession?.close()
-        captureSession = null
-        cameraDevice?.close()
-        cameraDevice = null
-        imageReader?.close()
-        imageReader = null
-        frameBuffer.clear()
+        val latch = java.util.concurrent.CountDownLatch(1)
+        cameraHandler.post {
+            captureSession?.close()
+            captureSession = null
+            cameraDevice?.close()
+            cameraDevice = null
+            imageReader?.close()
+            imageReader = null
+            frameBuffer.clear()
+            latch.countDown()
+        }
+        latch.await(2, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    fun release() {
+        stop()
+        cameraThread.quitSafely()
     }
 
     fun flipCamera() {
@@ -55,7 +65,7 @@ class Camera2Manager(
         previewSurface?.let { openCamera() }
     }
 
-    private fun getCameraId(): String {
+    private fun getCameraId(): String? {
         val targetFacing = if (facing == Facing.BACK)
             CameraCharacteristics.LENS_FACING_BACK
         else
@@ -65,7 +75,7 @@ class Camera2Manager(
             val chars = cameraManager.getCameraCharacteristics(id)
             if (chars.get(CameraCharacteristics.LENS_FACING) == targetFacing) return id
         }
-        return cameraManager.cameraIdList[0]
+        return cameraManager.cameraIdList.firstOrNull()
     }
 
     @SuppressLint("MissingPermission")
@@ -80,24 +90,37 @@ class Camera2Manager(
             image.close()
         }, cameraHandler)
 
-        cameraManager.openCamera(getCameraId(), object : CameraDevice.StateCallback() {
+        val cameraId = getCameraId() ?: return
+        cameraManager.openCamera(cameraId, object : CameraDevice.StateCallback() {
             override fun onOpened(camera: CameraDevice) {
                 cameraDevice = camera
                 createSession()
             }
-            override fun onDisconnected(camera: CameraDevice) { camera.close() }
-            override fun onError(camera: CameraDevice, error: Int) { camera.close() }
+            override fun onDisconnected(camera: CameraDevice) {
+                camera.close()
+                cameraDevice = null
+                captureSession = null
+            }
+            override fun onError(camera: CameraDevice, error: Int) {
+                camera.close()
+                cameraDevice = null
+                captureSession = null
+            }
         }, cameraHandler)
     }
 
     private fun createSession() {
-        val surfaces = listOf(previewSurface!!, imageReader!!.surface)
-        cameraDevice!!.createCaptureSession(surfaces, object : CameraCaptureSession.StateCallback() {
+        val device = cameraDevice ?: return
+        val reader = imageReader ?: return
+        val preview = previewSurface ?: return
+
+        device.createCaptureSession(listOf(preview, reader.surface), object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(session: CameraCaptureSession) {
+                val currentDevice = cameraDevice ?: return
                 captureSession = session
-                val request = cameraDevice!!.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
-                    addTarget(previewSurface!!)
-                    addTarget(imageReader!!.surface)
+                val request = currentDevice.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                    addTarget(preview)
+                    addTarget(reader.surface)
                     set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
                 }
                 session.setRepeatingRequest(request.build(), null, cameraHandler)

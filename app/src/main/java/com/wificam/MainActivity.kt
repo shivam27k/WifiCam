@@ -31,6 +31,8 @@ class MainActivity : AppCompatActivity() {
     private var mjpegServer: MjpegServer? = null
     private var streaming = false
     private var currentResolution = Size(1280, 720)
+    private var cameraPermissionGranted = false
+    private var spinnerReady = false
 
     companion object {
         private const val CAMERA_PERMISSION_REQUEST = 100
@@ -63,6 +65,7 @@ class MainActivity : AppCompatActivity() {
         spinnerResolution.adapter = adapter
         spinnerResolution.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>, view: android.view.View?, pos: Int, id: Long) {
+                if (!spinnerReady) return
                 currentResolution = if (pos == 0) Size(1280, 720) else Size(1920, 1080)
                 camera2Manager.setResolution(currentResolution)
             }
@@ -113,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onCameraPermissionGranted() {
+        cameraPermissionGranted = true
         btnStream.isEnabled = true
         textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(surface: SurfaceTexture, w: Int, h: Int) {
@@ -125,6 +129,7 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
         }
+        spinnerReady = true
         if (textureView.isAvailable) {
             camera2Manager.start(Surface(textureView.surfaceTexture!!), currentResolution)
         }
@@ -142,6 +147,18 @@ class MainActivity : AppCompatActivity() {
                 ?.address?.hostAddress
         } else null
         tvIp.text = if (ip != null) "IP: $ip:8080" else "IP: No WiFi"
+    }
+
+    override fun onPause() {
+        super.onPause()
+        camera2Manager.stop()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (cameraPermissionGranted && textureView.isAvailable) {
+            camera2Manager.start(Surface(textureView.surfaceTexture!!), currentResolution)
+        }
     }
 
     override fun onDestroy() {

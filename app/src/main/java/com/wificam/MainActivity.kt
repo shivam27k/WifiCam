@@ -120,9 +120,12 @@ class MainActivity : AppCompatActivity() {
         btnStream.isEnabled = true
         textureView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(surface: SurfaceTexture, w: Int, h: Int) {
+                surface.setDefaultBufferSize(w, h)
                 camera2Manager.start(Surface(surface), currentResolution)
             }
-            override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) {}
+            override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) {
+                s.setDefaultBufferSize(w, h)
+            }
             override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean {
                 camera2Manager.stop()
                 return true
